@@ -29,9 +29,10 @@ func (c *Config) Match(path string) (*Rule, error) {
 		if err != nil {
 			return nil, fmt.Errorf("malformed glob pattern %q: %w", r.Path, err)
 		}
-		if p.Match(path) {
-			return &r, nil
+		if !p.Match(path) {
+			continue
 		}
+		return &r, nil
 	}
 	return nil, errors.New("no matching rule found")
 }

@@ -8,7 +8,9 @@ import (
 	"log/slog"
 	"os"
 	"os/user"
+	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/buildkite/fixowner/internal/config"
 	"github.com/buildkite/fixowner/internal/fixer"
@@ -17,12 +19,17 @@ import (
 const defaultConfigPath = "/etc/fixowner.yaml"
 
 func main() {
-	configPath := flag.String("config", defaultConfigPath, "Path to config file; must be owned by root:root and not be world writable")
+	configPath := flag.String("config", defaultConfigPath, "Path to config file. Must be owned by root:root and not be world writable")
 	flag.Parse()
 
 	path := flag.Arg(0)
-	if path != "" {
+	if path == "" {
 		slog.Error("Missing path (pass the path to fix as an argument)")
+		os.Exit(2)
+	}
+	path = filepath.Clean(path)
+	if strings.HasPrefix(path, ".") {
+		slog.Error("Path to fix must be an absolute path", "path", path)
 		os.Exit(2)
 	}
 
@@ -54,30 +61,28 @@ func main() {
 }
 
 func resolveIDs(rule *config.Rule) (uid, gid int) {
-	// If it could be an integer, try that first
-	u, err := user.LookupId(rule.User)
+	u, err := user.Lookup(rule.User)
 	if err != nil {
-		u, err = user.Lookup(rule.User)
+		u, err = user.LookupId(rule.User)
 		if err != nil {
-			slog.Error("Error looking up user", "name", rule.User, "error", err)
+			slog.Error("Error looking up user", "user", rule.User, "error", err)
 			os.Exit(1)
 		}
 	}
 
 	uid, err = strconv.Atoi(u.Uid)
 	if err != nil {
-		slog.Error("User ID is not an integer", "name", rule.User, "uid", u.Uid)
+		slog.Error("User ID is not an integer", "user", rule.User, "uid", u.Uid)
 		os.Exit(3)
 	}
 
 	gidStr := u.Gid
 	if rule.Group != "" {
-		// If it could be an integer, try that first
-		g, err := user.LookupGroupId(rule.Group)
+		g, err := user.LookupGroup(rule.Group)
 		if err != nil {
-			g, err = user.LookupGroup(rule.Group)
+			g, err = user.LookupGroupId(rule.Group)
 			if err != nil {
-				slog.Error("Error looking up group", "name", rule.Group, "error", err)
+				slog.Error("Error looking up group", "group", rule.Group, "error", err)
 				os.Exit(1)
 			}
 		}
@@ -86,7 +91,7 @@ func resolveIDs(rule *config.Rule) (uid, gid int) {
 
 	gid, err = strconv.Atoi(gidStr)
 	if err != nil {
-		slog.Error("Group ID is not an integer", "name", rule.Group, "gid", gidStr)
+		slog.Error("Group ID is not an integer", "group", rule.Group, "gid", gidStr)
 		os.Exit(3)
 	}
 
