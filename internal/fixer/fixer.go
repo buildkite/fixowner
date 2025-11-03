@@ -31,7 +31,6 @@ func RecursiveChown(root *os.Root, uid, gid int) error {
 		if d.IsDir() {
 			// This directory entry is itself a directory.
 			// Defensively check we're not about to recurse on a symlink.
-			// (The openat2 call in OpenRoot will block it anyway.)
 			if d.Type()&fs.ModeSymlink != 0 {
 				continue
 			}
