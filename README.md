@@ -23,7 +23,7 @@ problems. It is based on an earlier version in Elastic CI Stack for AWS.
 - `root` - An absolute path all ownership changes happen within.
   It must not have any adversarial symlinks as path components.
 - `path` - A path within `root` that could have adversarial symlinks as path
-  components. Following sych symlinks won't escape `root`, even if the path
+  components. Following such symlinks won't escape `root`, even if the path
   components are overwritten during execution of `fixowner`.
 
 ## Installation
