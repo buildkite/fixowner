@@ -12,20 +12,28 @@ import (
 
 // Config represents the data in a fixowner config file.
 type Config struct {
-	Allowed []Rule
+	Allow []Rule
 }
 
 // Rule is an ownership fix rule.
 type Rule struct {
+	Root  string // this path may be fixed. may be a glob
 	Path  string // this path may be fixed. may be a glob
 	User  string // user and group may be names or integers
 	Group string // group optional; default is user's primary group
 }
 
 // Match looks for the first rule matching the path.
-func (c *Config) Match(path string) (*Rule, error) {
-	for _, r := range c.Allowed {
-		p, err := zzglob.Parse(r.Path)
+func (c *Config) Match(root, path string) (*Rule, error) {
+	for _, r := range c.Allow {
+		p, err := zzglob.Parse(r.Root)
+		if err != nil {
+			return nil, fmt.Errorf("malformed glob pattern %q: %w", r.Path, err)
+		}
+		if !p.Match(root) {
+			continue
+		}
+		p, err = zzglob.Parse(r.Path)
 		if err != nil {
 			return nil, fmt.Errorf("malformed glob pattern %q: %w", r.Path, err)
 		}

@@ -4,13 +4,12 @@
 package main
 
 import (
-	"flag"
+	"fmt"
 	"log/slog"
 	"os"
 	"os/user"
 	"path/filepath"
 	"strconv"
-	"strings"
 
 	"github.com/buildkite/fixowner/internal/config"
 	"github.com/buildkite/fixowner/internal/fixer"
@@ -19,27 +18,23 @@ import (
 const defaultConfigPath = "/etc/fixowner.yaml"
 
 func main() {
-	configPath := flag.String("config", defaultConfigPath, "Path to config file. Must be owned by root:root and not be world writable")
-	flag.Parse()
-
-	path := flag.Arg(0)
-	if path == "" {
-		slog.Error("Missing path (pass the path to fix as an argument)")
+	if len(os.Args) != 3 {
+		fmt.Fprintf(os.Stderr, "Usage: %s ROOT PATH\n", os.Args[0])
 		os.Exit(2)
 	}
-	path = filepath.Clean(path)
-	if strings.HasPrefix(path, ".") {
-		slog.Error("Path to fix must be an absolute path", "path", path)
+	root, path := os.Args[1], os.Args[2]
+	if !filepath.IsAbs(root) {
+		slog.Error("Root containing path to fix must be an absolute path", "root", root)
 		os.Exit(2)
 	}
 
-	cfg, err := config.Load(*configPath)
+	cfg, err := config.Load(defaultConfigPath)
 	if err != nil {
 		slog.Error("Couldn't load config", "error", err)
 		os.Exit(1)
 	}
 
-	rule, err := cfg.Match(path)
+	rule, err := cfg.Match(root, path)
 	if err != nil {
 		slog.Error("Couldn't match path to allowed paths in config", "error", err)
 		os.Exit(1)
@@ -47,15 +42,22 @@ func main() {
 
 	uid, gid := resolveIDs(rule)
 
-	root, err := os.OpenRoot(path)
+	rootFD, err := os.OpenRoot(root)
 	if err != nil {
-		slog.Error("Couldn't open root at path", "path", path, "error", err)
+		slog.Error("Couldn't open root", "root", root, "error", err)
 		os.Exit(1)
 	}
-	defer root.Close()
+	defer rootFD.Close()
 
-	if err := fixer.RecursiveChown(root, uid, gid); err != nil {
-		slog.Error("Couldn't reset ownership within path", "path", path, "error", err)
+	pathFD, err := rootFD.OpenRoot(path)
+	if err != nil {
+		slog.Error("Couldn't open path within root", "root", root, "path", path, "error", err)
+		os.Exit(1)
+	}
+	defer pathFD.Close()
+
+	if err := fixer.RecursiveChown(pathFD, uid, gid); err != nil {
+		slog.Error("Couldn't reset ownership within path", "root", root, "path", path, "error", err)
 		os.Exit(1)
 	}
 }
