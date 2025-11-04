@@ -138,7 +138,7 @@ Each rule has these attributes:
 Attribute | Type          | Description
 ---       | ---           | ---
 `root`    | string        | Required - an absolute path all ownership changes happen within. It must not have any adversarial symlinks as path components. It can be a glob pattern that matches multiple allowed roots.
-`path`    | string        | Required - a glob pattern that allows the command to target subpaths within the root.
+`path`    | string        | Required - a glob pattern that allows the command to target subpaths within the root. Note that adversarial symlinks may lead to ownership changes outside of `path`, but still within `root`.
 `user`    | string or int | Required - The user who will be made owner when the command is run with a matching root and path. Can be a user name or UID.
 `group`   | string or int | Optional - The group who will be made group owner when the command is run with a matching root and path. Can be a group name or GID. If not provided, the primary group of `user` is used.
 
