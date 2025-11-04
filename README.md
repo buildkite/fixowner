@@ -47,26 +47,26 @@ sudo install ~/go/bin/fixowner /usr/local/bin
 You may want to allow `fixowner` to be executed by unprivileged users. There
 are two usual methods:
 
-1. The `setuid` attribute combined with `root` ownership. After installing to
-   `/usr/local/bin` this can be set with:
+1.  The `setuid` attribute combined with `root` ownership. After installing to
+    `/usr/local/bin` this can be set with:
 
-   ```shell
-   sudo chmod u+s /usr/local/bin/fixowner
-   ```
+    ```shell
+    sudo chmod u+s /usr/local/bin/fixowner
+    ```
 
-   `fixowner` can then be run directly by unprivileged users but will be able to
-   perform file ownership changes.
+    `fixowner` can then be run directly by unprivileged users but will be able to
+    perform file ownership changes.
 
-2. A `sudoers` rule. This is a more targeted way of allowing specific users to
-   `sudo` specific commands. An example configuration file, typically placed in
-   `/etc/sudoers.d/`:
+2.  A `sudoers` rule. This is a more targeted way of allowing specific users to
+    `sudo` specific commands. An example configuration file, typically placed in
+    `/etc/sudoers.d/`:
 
-   ```plain
-   buildkite-agent ALL=NOPASSWD: /usr/local/bin/fixowner
-   ```
+    ```plain
+    buildkite-agent ALL=NOPASSWD: /usr/local/bin/fixowner
+    ```
 
-   With this, the `buildkite-agent` user can execute `sudo fixowner ...` without
-   providing a password.
+    With this, the `buildkite-agent` user can execute `sudo fixowner ...` without
+    providing a password.
 
 ## Configuration
 
@@ -95,26 +95,27 @@ Here are some example configurations:
 # a job has run inside Docker, and written files with root permissions.
 allow:
   - # Reset everything in any directory three layers deep in the standard
-  	# builds directory.
+    # builds directory.
     # Ensure symlinks in the path don't escape this root path:
     root: "/var/lib/buildkite-agent/builds"
-	  # The path within the root to start fixing from must have three components:
+    # The path within the root to start fixing from must have exactly
+    # three components, but they can be arbitrary:
     path: "*/*/*"
-	  # Note that any of the `path` components could be symlinks! But they
-	  # must point within `root` to have any effect.
-	  # Reset owner to the user "buildkite-agent", and owning group to
-	  # the primary group of "buildkite-agent":
+    # Note that any of the `path` components could be symlinks! But they
+    # must point within `root` to have any effect.
+    # Reset owner to the user "buildkite-agent", and owning group to
+    # the primary group of "buildkite-agent":
     user: buildkite-agent
 ```
 
 ```yaml
 allow:
   - # Rule to allow resetting ownership on anything in /home/josh.
-  	# Don't allow symlinks to escape from /home/josh:
+    # Don't allow symlinks to escape from /home/josh:
     root: "/home/josh"
-	  # Allow any path within /home/josh for fixing:
+    # Start fixing at any arbitrary path within /home/josh:
     path: "**"
-	  # Reset the user to "josh" and the "group" to staff.
+    # Reset the user to "josh" and the "group" to staff.
     user: josh
     group: staff
 ```
@@ -123,17 +124,30 @@ allow:
 allow:
   - # Fix permissions in /var/www.
     root: "/var/www"
-    # Only allow fixing beginning from the top of root.
+    # Only allow fixing to start from the top of /var/www.
     path: "."
+    # Set the owner to the "www-data" user.
     user: www-data
 ```
 
+The configuration is a YAML document that currently only supports one attribute:
+`allow`. `allow` is a list of rules. The first matching rule is used.
+
+Each rule has these attributes:
+
+Attribute | Type          | Description
+---       | ---           | ---
+`root`    | string        | Required - an absolute path all ownership changes happen within. It must not have any adversarial symlinks as path components. It can be a glob pattern that matches multiple allowed roots.
+`path`    | string        | Required - a glob pattern that allows the command to target subpaths within the root.
+`user`    | string or int | Required - The user who will be made owner when the command is run with a matching root and path. Can be a user name or UID.
+`group`   | string or int | Optional - The group who will be made group owner when the command is run with a matching root and path. Can be a group name or GID. If not provided, the primary group of `user` is used.
+
 ### Usage
 
-`fixowner` requires two arguments: the root and the path. These must match
+`fixowner` requires two arguments: `root` and `path`. These must match
 an allowed rule in the configuration.
 
-Some example invocations:
+Some example invocations (that correspond with the example configurations):
 
 ```shell
 # Reset ownership on everything in a particular pipeline build directory
