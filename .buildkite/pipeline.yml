@@ -1,0 +1,8 @@
+steps:
+  - label: ":go: Lint"
+    if_changed:
+      - go.{mod,sum}
+      - "**.go"
+    plugins:
+      - golangci-lint#v1.0.0:
+          use_docker: true
