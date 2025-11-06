@@ -47,14 +47,14 @@ func main() {
 		slog.Error("Couldn't open root", "root", root, "error", err)
 		os.Exit(1)
 	}
-	defer rootFD.Close()
+	defer rootFD.Close() //nolint:errcheck // Best-effort cleanup
 
 	pathFD, err := rootFD.OpenRoot(path)
 	if err != nil {
 		slog.Error("Couldn't open path within root", "root", root, "path", path, "error", err)
 		os.Exit(1)
 	}
-	defer pathFD.Close()
+	defer pathFD.Close() //nolint:errcheck // Best-effort cleanup
 
 	if err := fixer.RecursiveChown(pathFD, uid, gid); err != nil {
 		slog.Error("Couldn't reset ownership within path", "root", root, "path", path, "error", err)

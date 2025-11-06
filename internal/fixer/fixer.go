@@ -40,7 +40,7 @@ func RecursiveChown(root *os.Root, uid, gid int) error {
 				if err != nil {
 					return err
 				}
-				defer sd.Close()
+				defer sd.Close() //nolint:errcheck // Best-effort cleanup
 				return RecursiveChown(sd, uid, gid)
 			}()
 			if err != nil {

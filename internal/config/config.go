@@ -52,7 +52,7 @@ func Load(path string) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer f.Close() //nolint:errcheck // Best-effort cleanup
 
 	fi, err := f.Stat()
 	if err != nil {
